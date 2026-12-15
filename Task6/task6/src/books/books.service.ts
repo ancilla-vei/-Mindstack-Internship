@@ -1,44 +1,50 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+    Injectable,
+    NotFoundException
+} from '@nestjs/common';
+
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
+import { Book } from './entities/book.entity.js';
 import { CreateBookDto } from './dto/create.dto.js';
 import { UpdateBookDto } from './dto/update-book.dto.js';
 
 @Injectable()
 export class BooksService {
 
-    private books = [
-        {
-            id: 1,
-            title: 'Atomic Habits',
-            author: 'James Clear',
-            price: 450
-        },
-        {
-            id: 2,
-            title: 'Rich Dad Poor Dad',
-            author: 'Robert Kiyosaki',
-            price: 350
-        }
-    ];
+    constructor(
+        @InjectRepository(Book)
+        private bookRepository: Repository<Book>
+    ) {}
 
-    private nextId = 3;
+    async findAll(page = 1, limit = 5) {
 
-    findAll() {
-        return this.books;
-    }
+        const [books, total] = await this.bookRepository.findAndCount({
+            skip: (page - 1) * limit,
+            take: limit,
+            order: { id: 'ASC' }
+        });
 
-    create(createBookDto: CreateBookDto) {
-        const newBook = {
-            id: this.nextId++,
-            ...createBookDto
+        return {
+            data: books,
+            total,
+            page,
+            limit,
+            totalPages: Math.ceil(total / limit)
         };
-
-        this.books.push(newBook);
-
-        return newBook;
     }
 
-    findOne(id: number) {
-        const book = this.books.find(book => book.id === id);
+    async create(createBookDto: CreateBookDto) {
+        const book = this.bookRepository.create(createBookDto);
+        return this.bookRepository.save(book);
+    }
+
+    async findOne(id: number) {
+
+        const book = await this.bookRepository.findOne({
+            where: { id }
+        });
 
         if (!book) {
             throw new NotFoundException('Book not found');
@@ -47,22 +53,23 @@ export class BooksService {
         return book;
     }
 
-    update(id: number, updateBookDto: UpdateBookDto) {
-        const book = this.findOne(id);
+    async update(id: number, updateBookDto: UpdateBookDto) {
+
+        const book = await this.findOne(id);
 
         Object.assign(book, updateBookDto);
 
-        return book;
+        return this.bookRepository.save(book);
     }
 
-    remove(id: number) {
-        const book = this.findOne(id);
+    async remove(id: number) {
 
-        this.books = this.books.filter(book => book.id !== id);
+        const book = await this.findOne(id);
+
+        await this.bookRepository.remove(book);
 
         return {
-            message: 'Book deleted successfully',
-            deletedBook: book
+            message: 'Book deleted successfully'
         };
     }
 }

@@ -6,24 +6,32 @@ import {
     Param,
     Patch,
     Delete,
-    ParseIntPipe
+    Query,
+    ParseIntPipe,
+    UseGuards,
+    DefaultValuePipe
 } from '@nestjs/common';
 
 import { BooksService } from './books.service.js';
 import { CreateBookDto } from './dto/create.dto.js';
 import { UpdateBookDto } from './dto/update-book.dto.js';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 
 @Controller('books')
 export class BooksController {
 
-    constructor(private readonly booksService: BooksService) {}
+    constructor(private booksService: BooksService) {}
 
     @Get()
-    findAll() {
-        return this.booksService.findAll();
+    findAll(
+        @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+        @Query('limit', new DefaultValuePipe(5), ParseIntPipe) limit: number
+    ) {
+        return this.booksService.findAll(page, limit);
     }
 
     @Post()
+    @UseGuards(JwtAuthGuard)
     create(@Body() createBookDto: CreateBookDto) {
         return this.booksService.create(createBookDto);
     }
@@ -34,6 +42,7 @@ export class BooksController {
     }
 
     @Patch(':id')
+    @UseGuards(JwtAuthGuard)
     update(
         @Param('id', ParseIntPipe) id: number,
         @Body() updateBookDto: UpdateBookDto
@@ -42,6 +51,7 @@ export class BooksController {
     }
 
     @Delete(':id')
+    @UseGuards(JwtAuthGuard)
     remove(@Param('id', ParseIntPipe) id: number) {
         return this.booksService.remove(id);
     }
